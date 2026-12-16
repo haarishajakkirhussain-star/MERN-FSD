@@ -23,29 +23,45 @@ const validateId = (id) => {
 
 const ensurePending = (request) => {
   if (request.status !== "PENDING") {
-    throw fail(`Request is already ${request.status} and cannot be changed`, 409);
+    throw fail(
+      `Request is already ${request.status} and cannot be changed`,
+      409
+    );
   }
 };
 
 const ensureOwner = (request, user) => {
   if (!request.user.equals(user._id)) {
-    throw fail("Access denied: only the owner can edit or cancel this request", 403);
+    throw fail(
+      "Access denied: only the owner can edit or cancel this request",
+      403
+    );
   }
 };
 
+// Create loan request
 const create = async (req, res, next) => {
   try {
-    const { title, description } = req.body;
+    const {
+      loanType,
+      amount,
+      purpose,
+      employmentStatus,
+      annualIncome,
+    } = req.body;
 
     const request = await createRequest({
       user: req.user._id,
-      title,
-      description,
+      loanType,
+      amount,
+      purpose,
+      employmentStatus,
+      annualIncome,
     });
 
     res.status(201).json({
       success: true,
-      message: "Request created successfully",
+      message: "Loan request submitted successfully",
       data: request,
     });
   } catch (error) {
@@ -53,13 +69,14 @@ const create = async (req, res, next) => {
   }
 };
 
+// Get logged-in user's requests
 const getMine = async (req, res, next) => {
   try {
     const requests = await getMyRequests(req.user._id);
 
     res.status(200).json({
       success: true,
-      message: "Requests fetched successfully",
+      message: "Loan requests fetched successfully",
       count: requests.length,
       data: requests,
     });
@@ -68,13 +85,14 @@ const getMine = async (req, res, next) => {
   }
 };
 
+// Admin: Get all loan requests
 const getAll = async (req, res, next) => {
   try {
     const requests = await getAllRequests();
 
     res.status(200).json({
       success: true,
-      message: "Requests fetched successfully",
+      message: "All loan requests fetched successfully",
       count: requests.length,
       data: requests,
     });
@@ -83,24 +101,30 @@ const getAll = async (req, res, next) => {
   }
 };
 
+// Get individual loan request
 const getOne = async (req, res, next) => {
   try {
     validateId(req.params.id);
 
     const request = await getRequestById(req.params.id);
 
-    if (!request) throw fail("Request not found", 404);
+    if (!request) {
+      throw fail("Loan request not found", 404);
+    }
 
     if (
       req.user.role !== "ADMIN" &&
       !request.user?._id.equals(req.user._id)
     ) {
-      throw fail("Access denied: you can only access your own requests", 403);
+      throw fail(
+        "Access denied: you can only access your own loan requests",
+        403
+      );
     }
 
     res.status(200).json({
       success: true,
-      message: "Request fetched successfully",
+      message: "Loan request fetched successfully",
       data: request,
     });
   } catch (error) {
@@ -108,22 +132,32 @@ const getOne = async (req, res, next) => {
   }
 };
 
+// Update pending loan request
 const update = async (req, res, next) => {
   try {
     validateId(req.params.id);
 
     const request = await getRequestDocumentById(req.params.id);
 
-    if (!request) throw fail("Request not found", 404);
+    if (!request) {
+      throw fail("Loan request not found", 404);
+    }
 
     ensureOwner(request, req.user);
     ensurePending(request);
 
-    const allowed = ["title", "description"];
+    const allowed = [
+      "loanType",
+      "amount",
+      "purpose",
+      "employmentStatus",
+      "annualIncome",
+    ];
+
     const keys = Object.keys(req.body || {});
 
     if (keys.some((key) => !allowed.includes(key))) {
-      throw fail("Only title and description can be edited", 400);
+      throw fail("Invalid fields provided for loan request update", 400);
     }
 
     if (keys.length === 0) {
@@ -138,7 +172,7 @@ const update = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: "Request updated successfully",
+      message: "Loan request updated successfully",
       data: request,
     });
   } catch (error) {
@@ -146,13 +180,16 @@ const update = async (req, res, next) => {
   }
 };
 
+// Cancel pending loan request
 const cancel = async (req, res, next) => {
   try {
     validateId(req.params.id);
 
     const request = await getRequestDocumentById(req.params.id);
 
-    if (!request) throw fail("Request not found", 404);
+    if (!request) {
+      throw fail("Loan request not found", 404);
+    }
 
     ensureOwner(request, req.user);
     ensurePending(request);
@@ -163,7 +200,7 @@ const cancel = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: "Request cancelled successfully",
+      message: "Loan request cancelled successfully",
       data: request,
     });
   } catch (error) {
@@ -171,13 +208,16 @@ const cancel = async (req, res, next) => {
   }
 };
 
+// Admin: Approve or reject loan request
 const decide = async (req, res, next) => {
   try {
     validateId(req.params.id);
 
     const request = await getRequestDocumentById(req.params.id);
 
-    if (!request) throw fail("Request not found", 404);
+    if (!request) {
+      throw fail("Loan request not found", 404);
+    }
 
     ensurePending(request);
 
@@ -188,7 +228,7 @@ const decide = async (req, res, next) => {
     }
 
     if (status === "REJECTED" && !String(remarks).trim()) {
-      throw fail("Remarks are required when rejecting a request", 400);
+      throw fail("Remarks are required when rejecting a loan", 400);
     }
 
     request.status = status;
@@ -202,8 +242,8 @@ const decide = async (req, res, next) => {
       success: true,
       message:
         status === "APPROVED"
-          ? "Request approved successfully"
-          : "Request rejected successfully",
+          ? "Loan request approved successfully"
+          : "Loan request rejected successfully",
       data: request,
     });
   } catch (error) {
